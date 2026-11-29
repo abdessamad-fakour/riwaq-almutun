@@ -71,7 +71,11 @@ self.onmessage = event => {
         // decoder_input_ids are included in the returned sequence; remove the
         // prompt tokens so the comparison receives only what the model heard.
         const sequences = output?.sequences || output;
-        const generated = sequences[0].slice([ids.length, null]).tolist();
+        // Convert the first generated sequence to a plain JS array before
+        // removing the decoder prompt. Tensor.slice() expects dimension
+        // slices, not a single [start, end] tuple in Transformers.js.
+        const sequence = sequences[0].tolist();
+        const generated = Array.isArray(sequence[0]) ? sequence[0].slice(ids.length) : sequence.slice(ids.length);
         const text = (await tokenizer.decode(generated, { skip_special_tokens: true })).trim();
         self.postMessage({ type: "transcript", id: data.id, text, prompted: Boolean(context) });
       } catch (error) {
