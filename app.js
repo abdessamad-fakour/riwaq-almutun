@@ -671,6 +671,11 @@ function startRecitation(){
         const words=normalizeRecitationText(itemContent(activeMatn.items[activeIndex])).split(" ").filter(word=>word.length>=5);
         return [activeMatn.title,...Array.from(new Set(words)).slice(0,10)].join(" ").slice(0,240);
       },
+      onPartialText:partial=>{
+        if(!isCurrent()||!partial)return;
+        const liveText=[finalText,partial].filter(Boolean).join(" ");
+        renderLiveRecitation(liveText,finalText);
+      },
       onText:chunk=>{
         if(!isCurrent()||!chunk)return;
         finalText+=(finalText?" ":"")+chunk;
