@@ -1,9 +1,9 @@
 (() => {
   "use strict";
   const WORKER_URL = "./recitation-worker.js";
-  // Whisper is not truly zero-latency: send the first audio window as soon as
-  // 0.5s is captured, then flush buffered audio as soon as the worker is free.
-  const CHUNK_SECONDS = 0.5;
+  // Whisper needs enough acoustic context for Arabic. Very short 0.5s clips
+  // caused unstable, hallucinated words; use a 2.5s window instead.
+  const CHUNK_SECONDS = 2.5;
   let worker = null, ready = false, loading = null, active = false;
   let callbacks = {}, stream = null, context = null, source = null, processor = null, mute = null;
   let frames = [], frameCount = 0, pending = 0, stopping = false, sampleRate = 0, jobId = 0;
@@ -128,6 +128,7 @@
   function stop() {
     if (!active || stopping) return;
     stopping = true;
+    status("stopping");
     try { processor && (processor.onaudioprocess = null); processor?.disconnect(); source?.disconnect(); mute?.disconnect(); } catch {}
     stream?.getTracks().forEach(track => track.stop());
     finishIfIdle();
