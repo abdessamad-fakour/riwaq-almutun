@@ -156,8 +156,8 @@ function updateAchievements(items, now = Date.now()) {
 
 /* ---------- الخطة اليومية ---------- */
 function dailyGoal() {
-  const value = Number(J(DAILY_GOAL, 5));
-  return Number.isFinite(value) ? Math.min(50, Math.max(1, Math.round(value))) : 5;
+  const value = Number(J(DAILY_GOAL, 3));
+  return Number.isFinite(value) ? Math.min(50, Math.max(1, Math.round(value))) : 3;
 }
 function updateDailyPlan(items = null, now = Date.now()) {
   const goalInput = $("daily-goal-input"), completedEl = $("daily-goal-completed");
@@ -708,7 +708,7 @@ function startRecitation(){
 function stopRecitation(){window.RiwaqLocalRecitation?.stop();}
 /* ---------- الأحداث ---------- */
 on("daily-goal-input", "change", e => {
-  const value = Math.min(50, Math.max(1, Math.round(Number(e.target.value) || 5)));
+  const value = Math.min(50, Math.max(1, Math.round(Number(e.target.value) || 3)));
   S(DAILY_GOAL, value);
   updateDailyPlan();
 });
