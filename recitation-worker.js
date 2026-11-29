@@ -8,13 +8,12 @@ env.useWasmCache = true;
 env.allowRemoteModels = true;
 if (env.backends?.onnx?.wasm) env.backends.onnx.wasm.numThreads = 1;
 
-function makePrompt(contextText) {
-  const context = String(contextText || "").replace(/\s+/g, " ").trim().slice(0, 700);
-  // Whisper multilingual decoder prefix: Arabic transcription, no timestamps,
-  // followed by a short previous-text prompt for domain vocabulary.
+function makePrompt() {
+  // Use Whisper's standard Arabic transcription prefix only. Feeding a long
+  // fragment of the hidden matn as previous text biased tiny Whisper toward
+  // inventing words that were not actually spoken.
   const prefix = "<|startoftranscript|><|ar|><|transcribe|><|notimestamps|>";
-  const prompt = context ? prefix + "<|startofprev|> " + context : prefix;
-  return { context, ids: tokenizer.encode(prompt, { add_special_tokens: false }) };
+  return { ids: tokenizer.encode(prefix, { add_special_tokens: false }) };
 }
 
 self.onmessage = event => {
@@ -52,7 +51,7 @@ self.onmessage = event => {
       try {
         const audio = new Float32Array(data.audio);
         const input = await processor(audio);
-        const { context, ids } = makePrompt(data.contextText);
+        const { ids } = makePrompt();
         let streamedText = "";
         const streamer = new WhisperTextStreamer(tokenizer, {
           skip_prompt: true,
@@ -77,7 +76,7 @@ self.onmessage = event => {
         const sequence = sequences[0].tolist();
         const generated = Array.isArray(sequence[0]) ? sequence[0].slice(ids.length) : sequence.slice(ids.length);
         const text = (await tokenizer.decode(generated, { skip_special_tokens: true })).trim();
-        self.postMessage({ type: "transcript", id: data.id, text, prompted: Boolean(context) });
+        self.postMessage({ type: "transcript", id: data.id, text });
       } catch (error) {
         self.postMessage({ type: "transcribe-error", id: data.id, message: error?.message || String(error) });
       }
