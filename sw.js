@@ -1,4 +1,4 @@
-const CACHE = "riwaq-v98";
+const CACHE = "riwaq-v99";
 const pendingMediaCache = new Map();
 
 function cacheFullMedia(url) {
