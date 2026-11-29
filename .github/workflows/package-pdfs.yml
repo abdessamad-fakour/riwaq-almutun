@@ -1,0 +1,32 @@
+name: Package PDF library
+
+on:
+  push:
+    paths:
+      - '.github/workflows/package-pdfs.yml'
+      - 'pdfs/*.pdf'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Create archive of all PDFs
+        run: |
+          test "$(find pdfs -maxdepth 1 -type f -iname '*.pdf' | wc -l)" -eq 39
+          cd pdfs
+          zip -9 -j ../pdfs.zip ./*.pdf
+          cd ..
+          unzip -t pdfs.zip
+          echo "PDF_COUNT=$(unzip -Z1 pdfs.zip | wc -l)" >> "$GITHUB_ENV"
+      - name: Upload archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdfs-zip
+          path: pdfs.zip
+          if-no-files-found: error
+          retention-days: 7
