@@ -133,7 +133,8 @@
           onStatus:value=>{
             if(!current())return;
             if(value==="listening")$("recall-status").textContent="أستمع إليك الآن عبر المحرك المحلي…";
-            else if(value==="processing")$("recall-status").textContent="يحلل المحرك المحلي المقطع الصوتي…";
+            else if(value==="processing")$("recall-status").textContent="يحلل المحرك المحلي الكلام…";
+            else if(value==="stopping"){$("recall-stop").disabled=true;$("recall-status").textContent="تم إيقاف الميكروفون؛ جارٍ إنهاء تحليل آخر مقطع…";}
             else if(value==="ended"){
               active=false;$("recall-start").disabled=false;$("recall-stop").disabled=true;
               $("recall-status").textContent=finalText.trim()?"انتهى الاستظهار المحلي. راجع الكلمات الملوّنة.":"انتهى التسجيل دون التقاط كلام واضح.";

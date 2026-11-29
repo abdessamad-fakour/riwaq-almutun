@@ -1,7 +1,9 @@
 (() => {
   "use strict";
   const WORKER_URL = "./recitation-worker.js";
-  const CHUNK_SECONDS = 3;
+  // Whisper needs enough acoustic context for Arabic. Very short 0.5s clips
+  // caused unstable, hallucinated words; use a 2.5s window instead.
+  const CHUNK_SECONDS = 2.5;
   let worker = null, ready = false, loading = null, active = false;
   let callbacks = {}, stream = null, context = null, source = null, processor = null, mute = null;
   let frames = [], frameCount = 0, pending = 0, stopping = false, sampleRate = 0, jobId = 0;
@@ -13,8 +15,15 @@
     if (context && context.state !== "closed") context.close().catch(() => {});
     stream = context = source = processor = mute = null;
   }
+  function flushBufferedAudio() {
+    if (pending || frameCount < sampleRate * CHUNK_SECONDS) return;
+    sendAudio(takeFrames());
+  }
   function finishIfIdle() {
     if (!stopping || pending) return;
+    // On stop, always submit the final tail. Whisper needs at least 0.5s,
+    // so sendAudio pads a shorter tail with silence instead of dropping it.
+    if (frameCount > 0) { sendAudio(takeFrames()); return; }
     active = false; stopping = false; releaseAudio(); status("ended");
   }
   function resample(input, fromRate) {
@@ -36,7 +45,14 @@
     return resample(joined, sampleRate);
   }
   function sendAudio(audio) {
-    if (!audio || audio.length < 8000) return;
+    if (!audio || !audio.length) return;
+    // Whisper's input window is 0.5s (8000 samples at 16kHz). Pad the
+    // final short fragment so stop can always drain and finish the session.
+    if (audio.length < 8000) {
+      const padded = new Float32Array(8000);
+      padded.set(audio);
+      audio = padded;
+    }
     const id = ++jobId, copy = audio.buffer.slice(audio.byteOffset, audio.byteOffset + audio.byteLength);
     pending++;
     worker.postMessage({ type: "transcribe", id, audio: copy, contextText: typeof callbacks.getContext === "function" ? String(callbacks.getContext() || "") : "" }, [copy]);
@@ -57,12 +73,13 @@
     if (data.type === "transcript") {
       pending = Math.max(0, pending - 1);
       if (data.text) callbacks.onText?.(data.text.trim(), data.id);
-      finishIfIdle(); return;
+      if (stopping) finishIfIdle(); else flushBufferedAudio();
+      return;
     }
     if (data.type === "transcribe-error") {
       pending = Math.max(0, pending - 1);
       callbacks.onError?.(new Error(data.message || "تعذر تحليل المقطع الصوتي."));
-      finishIfIdle();
+      if (stopping) finishIfIdle(); else flushBufferedAudio();
     }
   }
   function ensureWorker() {
@@ -102,7 +119,7 @@
       if (!active || stopping) return;
       const copy = new Float32Array(event.inputBuffer.getChannelData(0));
       frames.push(copy); frameCount += copy.length;
-      if (frameCount >= sampleRate * CHUNK_SECONDS) sendAudio(takeFrames());
+      flushBufferedAudio();
     };
     source.connect(processor); processor.connect(mute); mute.connect(context.destination);
     frames = []; frameCount = 0; pending = 0; stopping = false; active = true;
@@ -111,10 +128,9 @@
   function stop() {
     if (!active || stopping) return;
     stopping = true;
+    status("stopping");
     try { processor && (processor.onaudioprocess = null); processor?.disconnect(); source?.disconnect(); mute?.disconnect(); } catch {}
     stream?.getTracks().forEach(track => track.stop());
-    const remaining = frameCount ? takeFrames() : null;
-    if (remaining && remaining.length >= 8000) sendAudio(remaining);
     finishIfIdle();
   }
   function updateSetupUI(message, readyState = false) {
