@@ -1,7 +1,9 @@
 (() => {
   "use strict";
   const WORKER_URL = "./recitation-worker.js";
-  const CHUNK_SECONDS = 3;
+  // Whisper is not truly zero-latency: send the first audio window as soon as
+  // 0.5s is captured, then flush buffered audio as soon as the worker is free.
+  const CHUNK_SECONDS = 0.5;
   let worker = null, ready = false, loading = null, active = false;
   let callbacks = {}, stream = null, context = null, source = null, processor = null, mute = null;
   let frames = [], frameCount = 0, pending = 0, stopping = false, sampleRate = 0, jobId = 0;
@@ -13,8 +15,13 @@
     if (context && context.state !== "closed") context.close().catch(() => {});
     stream = context = source = processor = mute = null;
   }
+  function flushBufferedAudio() {
+    if (pending || frameCount < sampleRate * CHUNK_SECONDS) return;
+    sendAudio(takeFrames());
+  }
   function finishIfIdle() {
     if (!stopping || pending) return;
+    if (frameCount >= 8000) { sendAudio(takeFrames()); return; }
     active = false; stopping = false; releaseAudio(); status("ended");
   }
   function resample(input, fromRate) {
@@ -57,12 +64,13 @@
     if (data.type === "transcript") {
       pending = Math.max(0, pending - 1);
       if (data.text) callbacks.onText?.(data.text.trim(), data.id);
-      finishIfIdle(); return;
+      if (stopping) finishIfIdle(); else flushBufferedAudio();
+      return;
     }
     if (data.type === "transcribe-error") {
       pending = Math.max(0, pending - 1);
       callbacks.onError?.(new Error(data.message || "تعذر تحليل المقطع الصوتي."));
-      finishIfIdle();
+      if (stopping) finishIfIdle(); else flushBufferedAudio();
     }
   }
   function ensureWorker() {
@@ -102,7 +110,7 @@
       if (!active || stopping) return;
       const copy = new Float32Array(event.inputBuffer.getChannelData(0));
       frames.push(copy); frameCount += copy.length;
-      if (frameCount >= sampleRate * CHUNK_SECONDS) sendAudio(takeFrames());
+      flushBufferedAudio();
     };
     source.connect(processor); processor.connect(mute); mute.connect(context.destination);
     frames = []; frameCount = 0; pending = 0; stopping = false; active = true;
@@ -113,8 +121,6 @@
     stopping = true;
     try { processor && (processor.onaudioprocess = null); processor?.disconnect(); source?.disconnect(); mute?.disconnect(); } catch {}
     stream?.getTracks().forEach(track => track.stop());
-    const remaining = frameCount ? takeFrames() : null;
-    if (remaining && remaining.length >= 8000) sendAudio(remaining);
     finishIfIdle();
   }
   function updateSetupUI(message, readyState = false) {
