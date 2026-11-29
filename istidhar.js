@@ -91,7 +91,7 @@
       else if(progress?.file)status.textContent="تجهيز ملف النموذج: "+progress.file;
       else status.textContent="يتم تجهيز محرك التعرف العربي محلياً…";
     }).then(()=>{
-      status.textContent="المحرك المحلي جاهز. يمكنك الاستظهار دون اتصال بعد اكتمال التجهيز.";
+      status.textContent="نموذج Tarteel جاهز. يمكنك الاستظهار دون اتصال بعد اكتمال التجهيز.";
       if(button){button.disabled=false;button.textContent="المحرك جاهز ✓";}
       $("recall-start").disabled=false;
     }).catch(error=>{
@@ -113,12 +113,6 @@
     const begin=async()=>{
       try{
         await window.RiwaqLocalRecitation.start({
-          getContext:()=>{
-            const vocabulary=matn.items.map(item=>item.text || (item.verses || []).map(verse => verse.sadr + " " + verse.ajuz).join(" ")).join(" ")
-              .normalize("NFD").replace(/[\u064B-\u065F\u0670\u0640]/g,"").split(/\s+/)
-              .filter(word=>word.length>=5);
-            return [matn.title,...Array.from(new Set(vocabulary)).slice(0,12)].join(" ").slice(0,260);
-          },
           onPartialText:chunk=>{
             if(!current())return;
             interimText=String(chunk||"");
@@ -133,7 +127,8 @@
           onStatus:value=>{
             if(!current())return;
             if(value==="listening")$("recall-status").textContent="أستمع إليك الآن عبر المحرك المحلي…";
-            else if(value==="processing")$("recall-status").textContent="يحلل المحرك المحلي المقطع الصوتي…";
+            else if(value==="processing")$("recall-status").textContent="يحلل نموذج Tarteel الصوتي المقطع…";
+            else if(value==="stopping"){$("recall-stop").disabled=true;$("recall-status").textContent="توقف الميكروفون؛ جارٍ إنهاء تحليل آخر مقطع…";}
             else if(value==="ended"){
               active=false;$("recall-start").disabled=false;$("recall-stop").disabled=true;
               $("recall-status").textContent=finalText.trim()?"انتهى الاستظهار المحلي. راجع الكلمات الملوّنة.":"انتهى التسجيل دون التقاط كلام واضح.";
@@ -150,7 +145,7 @@
     };
     if(window.RiwaqLocalRecitation.isReady())begin();
     else{
-      $("recall-status").textContent="يتم تجهيز نموذج Whisper العربي محلياً. يلزم تنزيله مرة واحدة أولاً…";
+      $("recall-status").textContent="يتم تجهيز نموذج Tarteel العربي محلياً. يلزم تنزيله مرة واحدة أولاً…";
       window.RiwaqLocalRecitation.prepare(progress=>{
         if(progress?.status==="progress"&&Number.isFinite(progress.progress))$("recall-status").textContent="تنزيل النموذج المحلي: "+Math.round(progress.progress)+"٪";
       }).then(begin).catch(error=>{

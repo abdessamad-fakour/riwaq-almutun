@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const WORKER_URL = "./recitation-worker.js";
-  const CHUNK_SECONDS = 3;
+  const CHUNK_SECONDS = 3; // Several seconds of acoustic context are needed for stable Arabic recognition.
   let worker = null, ready = false, loading = null, active = false;
   let callbacks = {}, stream = null, context = null, source = null, processor = null, mute = null;
   let frames = [], frameCount = 0, pending = 0, stopping = false, sampleRate = 0, jobId = 0;
@@ -15,6 +15,10 @@
   }
   function finishIfIdle() {
     if (!stopping || pending) return;
+    if (frameCount > 0) {
+      sendAudio(takeFrames());
+      return;
+    }
     active = false; stopping = false; releaseAudio(); status("ended");
   }
   function resample(input, fromRate) {
@@ -36,10 +40,15 @@
     return resample(joined, sampleRate);
   }
   function sendAudio(audio) {
-    if (!audio || audio.length < 8000) return;
+    if (!audio || !audio.length) return;
+    if (audio.length < 8000) {
+      const padded = new Float32Array(8000);
+      padded.set(audio);
+      audio = padded;
+    }
     const id = ++jobId, copy = audio.buffer.slice(audio.byteOffset, audio.byteOffset + audio.byteLength);
     pending++;
-    worker.postMessage({ type: "transcribe", id, audio: copy, contextText: typeof callbacks.getContext === "function" ? String(callbacks.getContext() || "") : "" }, [copy]);
+    worker.postMessage({ type: "transcribe", id, audio: copy }, [copy]);
     status("processing");
   }
   function handleWorkerMessage(event) {
@@ -111,10 +120,10 @@
   function stop() {
     if (!active || stopping) return;
     stopping = true;
+    status("stopping");
     try { processor && (processor.onaudioprocess = null); processor?.disconnect(); source?.disconnect(); mute?.disconnect(); } catch {}
     stream?.getTracks().forEach(track => track.stop());
-    const remaining = frameCount ? takeFrames() : null;
-    if (remaining && remaining.length >= 8000) sendAudio(remaining);
+    if (frameCount > 0) sendAudio(takeFrames());
     finishIfIdle();
   }
   function updateSetupUI(message, readyState = false) {
