@@ -1,4 +1,5 @@
-const CACHE = "riwaq-v100";
+const CACHE = "riwaq-v101";
+const MEDIA_CACHE = "riwaq-media-v1";
 const pendingMediaCache = new Map();
 
 function cacheFullMedia(url) {
@@ -7,7 +8,7 @@ function cacheFullMedia(url) {
     try {
       const response = await fetch(url, { cache: "no-store" });
       if (!response.ok || response.status !== 200) return;
-      const cache = await caches.open(CACHE);
+      const cache = await caches.open(MEDIA_CACHE);
       await cache.put(url, response.clone());
     } catch (error) {
       // التخزين دون اتصال ميزة إضافية؛ لا نوقف تشغيل الصوت إذا تعذر التخزين.
@@ -63,7 +64,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(key => key.startsWith("riwaq-") && key !== CACHE && key !== "riwaq-asr-assets-v1").map(key => caches.delete(key)));
+    await Promise.all(keys.filter(key => key.startsWith("riwaq-") && key !== CACHE && key !== "riwaq-asr-assets-v1" && key !== MEDIA_CACHE).map(key => caches.delete(key)));
     await self.clients.claim();
   })());
 });
@@ -130,14 +131,14 @@ self.addEventListener("fetch", event => {
         const networkResponse = await fetch(request);
         if (networkResponse.status === 206) return networkResponse;
         if (networkResponse.status === 200) {
-          const cache = await caches.open(CACHE);
+          const cache = await caches.open(MEDIA_CACHE);
           await cache.put(url.href, networkResponse.clone());
           return await makePartial(networkResponse);
         }
         if (networkResponse.ok) return networkResponse;
       } catch {}
 
-      const cache = await caches.open(CACHE);
+      const cache = await caches.open(MEDIA_CACHE);
       const fullResponse = await cache.match(url.href);
       if (fullResponse) return await makePartial(fullResponse);
       return fetch(request);
