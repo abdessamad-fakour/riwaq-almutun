@@ -180,7 +180,7 @@
         const verses=Array.isArray(item.verses)&&item.verses.some(v=>v&&typeof v.sadr==="string"&&v.sadr.trim()&&typeof v.ajuz==="string"&&v.ajuz.trim());
         if(!text&&!verses)return false;
         if(item.reference==="موضع تجريبي")return false;
-        return !/^(لم يُضف نص هذا (?:المتن|الحديث) بعد\.?|أضف النص من نسختك المعتمدة\.?|نص غير متوفر\.?)$/u.test(text);
+        return !/^(لم يُضف نص (?:هذا )?(?:المتن|الحديث) بعد\.?|أضف النص من نسختك المعتمدة\.?|نص غير متوفر\.?)$/u.test(text);
       };
       matn.items=matn.items.filter(isAvailable);
       $("recall-title").textContent=matn.title+" — الاستظهار الكامل";
