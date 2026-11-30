@@ -21,7 +21,7 @@ const isAvailableItem = item => {
   );
   if (!text && !verses) return false;
   if (item.reference === "موضع تجريبي") return false;
-  if (/^(لم يُضف نص هذا (?:المتن|الحديث) بعد\.?|أضف النص من نسختك المعتمدة\.?|نص غير متوفر\.?|هيكل .*؛ أضف النص من نسختك المعتمدة\.?)$/u.test(text)) return false;
+  if (/^(?:لم يُضف نص (?:هذا )?(?:المتن|الحديث) بعد|أضف النص من نسختك المعتمدة|نص غير متوفر)(?:\.)?$|^هيكل .*؛ أضف النص من نسختك المعتمدة\.?$/u.test(text)) return false;
   return true;
 };
 const availableItems = matn => (matn?.items || [])
